@@ -1,0 +1,287 @@
+import java.util.*;
+
+public class TallerGrafos {
+
+    static final int INF = 999999;
+
+    // ======= GRAFO =======
+    static class Grafo {
+        int V;
+        int[][] matriz;
+
+        Grafo(int V) {
+            this.V = V;
+            matriz = new int[V][V];
+
+            for (int i = 0; i < V; i++)
+                Arrays.fill(matriz[i], INF);
+        }
+
+        void agregarArista(int u, int v, int peso) {
+            matriz[u][v] = peso;
+            matriz[v][u] = peso;
+        }
+    }
+
+    // ======= UNION FIND =======
+    static class UnionFind {
+        int[] parent, rank;
+
+        UnionFind(int n) {
+            parent = new int[n];
+            rank = new int[n];
+
+            for (int i = 0; i < n; i++)
+                parent[i] = i;
+        }
+
+        int find(int x) {
+            if (parent[x] != x)
+                parent[x] = find(parent[x]);
+            return parent[x];
+        }
+
+        boolean union(int x, int y) {
+            int rx = find(x);
+            int ry = find(y);
+
+            if (rx == ry) return false;
+
+            if (rank[rx] < rank[ry]) parent[rx] = ry;
+            else if (rank[rx] > rank[ry]) parent[ry] = rx;
+            else {
+                parent[ry] = rx;
+                rank[rx]++;
+            }
+            return true;
+        }
+    }
+
+    // ======= PRIM =======
+    static int prim(Grafo g) {
+        int V = g.V;
+        boolean[] visited = new boolean[V];
+        int[] key = new int[V];
+        Arrays.fill(key, INF);
+        key[0] = 0;
+
+        int costo = 0;
+
+        for (int i = 0; i < V; i++) {
+            int u = -1;
+
+            for (int j = 0; j < V; j++)
+                if (!visited[j] && (u == -1 || key[j] < key[u]))
+                    u = j;
+
+            if (key[u] == INF) return -1; // no conexo
+
+            visited[u] = true;
+            costo += key[u];
+
+            for (int v = 0; v < V; v++) {
+                if (g.matriz[u][v] < key[v] && !visited[v])
+                    key[v] = g.matriz[u][v];
+            }
+        }
+        return costo;
+    }
+
+    // ======= KRUSKAL =======
+    static int kruskal(Grafo g) {
+        int V = g.V;
+        List<int[]> edges = new ArrayList<>();
+
+        for (int i = 0; i < V; i++) {
+            for (int j = i + 1; j < V; j++) {
+                if (g.matriz[i][j] != INF)
+                    edges.add(new int[]{i, j, g.matriz[i][j]});
+            }
+        }
+
+        edges.sort(Comparator.comparingInt(a -> a[2]));
+
+        UnionFind uf = new UnionFind(V);
+        int costo = 0;
+        int ciclosEvitados = 0;
+
+        for (int[] e : edges) {
+            if (uf.union(e[0], e[1])) {
+                costo += e[2];
+            } else {
+                ciclosEvitados++;
+            }
+        }
+
+        System.out.println("Ciclos evitados: " + ciclosEvitados);
+        return costo;
+    }
+
+    // ======= DIJKSTRA =======
+    static void dijkstra(Grafo g, int origen, int destino) {
+        int V = g.V;
+        int[] dist = new int[V];
+        int[] parent = new int[V];
+        boolean[] visited = new boolean[V];
+
+        Arrays.fill(dist, INF);
+        Arrays.fill(parent, -1);
+        dist[origen] = 0;
+
+        for (int i = 0; i < V; i++) {
+            int u = -1;
+
+            for (int j = 0; j < V; j++)
+                if (!visited[j] && (u == -1 || dist[j] < dist[u]))
+                    u = j;
+
+            if (dist[u] == INF) break;
+
+            visited[u] = true;
+
+            for (int v = 0; v < V; v++) {
+                if (g.matriz[u][v] != INF) {
+                    if (dist[u] + g.matriz[u][v] < dist[v]) {
+                        dist[v] = dist[u] + g.matriz[u][v];
+                        parent[v] = u;
+                    }
+                }
+            }
+        }
+
+        if (dist[destino] == INF) {
+            System.out.println("No hay ruta posible entre los vértices");
+            return;
+        }
+
+        System.out.print("Camino: ");
+        printPath(parent, destino);
+        System.out.println(" (costo " + dist[destino] + ")");
+    }
+
+    static void printPath(int[] parent, int v) {
+        if (v == -1) return;
+        printPath(parent, parent[v]);
+        System.out.print(v + " ");
+    }
+
+    // ======= FLOYD =======
+    static void floydWarshall(Grafo g) {
+        int V = g.V;
+        int[][] dist = new int[V][V];
+        int[][] next = new int[V][V];
+
+        for (int i = 0; i < V; i++) {
+            for (int j = 0; j < V; j++) {
+                dist[i][j] = g.matriz[i][j];
+                if (g.matriz[i][j] != INF)
+                    next[i][j] = j;
+                else
+                    next[i][j] = -1;
+            }
+        }
+
+        for (int k = 0; k < V; k++)
+            for (int i = 0; i < V; i++)
+                for (int j = 0; j < V; j++)
+                    if (dist[i][k] + dist[k][j] < dist[i][j]) {
+                        dist[i][j] = dist[i][k] + dist[k][j];
+                        next[i][j] = next[i][k];
+                    }
+
+        System.out.println("Floyd completado");
+    }
+
+    // ======= WARSHALL =======
+    static void warshall(Grafo g) {
+        int V = g.V;
+        boolean[][] reach = new boolean[V][V];
+
+        for (int i = 0; i < V; i++)
+            for (int j = 0; j < V; j++)
+                reach[i][j] = g.matriz[i][j] != INF;
+
+        for (int k = 0; k < V; k++)
+            for (int i = 0; i < V; i++)
+                for (int j = 0; j < V; j++)
+                    reach[i][j] = reach[i][j] || (reach[i][k] && reach[k][j]);
+
+        System.out.println("Matriz de alcanzabilidad:");
+        for (boolean[] fila : reach)
+            System.out.println(Arrays.toString(fila));
+    }
+
+    // ======= ROUTER (MAX BANDWIDTH) =======
+    static void rutaMasRapida(Grafo g, int origen, int destino) {
+        int V = g.V;
+        int[] maxBand = new int[V];
+        boolean[] visited = new boolean[V];
+
+        Arrays.fill(maxBand, -1);
+        maxBand[origen] = Integer.MAX_VALUE;
+
+        for (int i = 0; i < V; i++) {
+            int u = -1;
+
+            for (int j = 0; j < V; j++)
+                if (!visited[j] && (u == -1 || maxBand[j] > maxBand[u]))
+                    u = j;
+
+            visited[u] = true;
+
+            for (int v = 0; v < V; v++) {
+                if (g.matriz[u][v] != INF) {
+                    int ancho = Math.min(maxBand[u], g.matriz[u][v]);
+                    if (ancho > maxBand[v]) {
+                        maxBand[v] = ancho;
+                    }
+                }
+            }
+        }
+
+        System.out.println("Mayor ancho de banda: " + maxBand[destino]);
+    }
+
+    // ======= MAIN =======
+    public static void main(String[] args) {
+
+        int V = 10;
+        Grafo g = new Grafo(V);
+        Random r = new Random();
+
+        // generar al menos 15 aristas
+        for (int i = 0; i < 15; i++) {
+            int u = r.nextInt(V);
+            int v = r.nextInt(V);
+            int peso = r.nextInt(20) + 1;
+            if (u != v)
+                g.agregarArista(u, v, peso);
+        }
+
+        System.out.println("PRIM:");
+        int primCost = prim(g);
+        if (primCost == -1)
+            System.out.println("El grafo no tiene árbol de expansión mínima");
+        else
+            System.out.println("Costo MST: " + primCost);
+
+        System.out.println("\nKRUSKAL:");
+        int kruskalCost = kruskal(g);
+        System.out.println("Costo MST: " + kruskalCost);
+
+        if (primCost == kruskalCost)
+            System.out.println("✔ Coinciden");
+
+        System.out.println("\nDIJKSTRA:");
+        dijkstra(g, 0, 5);
+
+        System.out.println("\nFLOYD:");
+        floydWarshall(g);
+
+        System.out.println("\nWARSHALL:");
+        warshall(g);
+
+        System.out.println("\nROUTER:");
+        rutaMasRapida(g, 0, 5);
+    }
+}
